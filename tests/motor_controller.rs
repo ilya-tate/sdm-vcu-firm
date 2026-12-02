@@ -34,6 +34,21 @@ mod read {
     }
 
     #[test]
+    fn tracks_enable_from_valid_states() {
+        assert!(!MotorController.is_enabled());
+        MotorController.read(&gen_frame(STATES_ID, &[0, 0, 0, 0, 0, 0, 0x01, 0]));
+        assert!(MotorController.is_enabled());
+
+        for len in 0..8 {
+            MotorController.read(&gen_frame(STATES_ID, &[0; 8][..len]));
+            assert!(MotorController.is_enabled());
+        }
+
+        MotorController.read(&gen_frame(STATES_ID, &[0, 0, 0, 0, 0, 0, 0xfe, 0]));
+        assert!(!MotorController.is_enabled());
+    }
+
+    #[test]
     fn sets_can_mode_from_states() {
         assert!(!MotorController.is_can_mode());
         MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
@@ -237,6 +252,13 @@ mod clear_faults {
 #[embedded_test::tests]
 mod commands {
     use super::*;
+
+    #[test]
+    fn sends_stop_when_not_ready() {
+        MotorController.send_torque_cmd(500);
+        check_tx(CMD_ID, STOP);
+        check_tx_empty();
+    }
 
     #[test]
     fn sends_torque() {

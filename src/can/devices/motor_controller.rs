@@ -258,6 +258,11 @@ impl MotorController {
     }
 
     pub fn send_torque_cmd(&self, torque: u16) {
+        if !self.is_ready() {
+            self.send_stop_cmd();
+            return;
+        }
+
         // TODO: Add checks for direction, inverter mode,  and faults
         self.write(&CmdPayload::torque(torque));
     }
@@ -270,6 +275,12 @@ impl MotorController {
         let state = self.state();
         state.states.is_some_and(|states| !states.is_locked_out())
             && state.faults.is_some_and(|faults| !faults.has_fault())
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.state()
+            .states
+            .is_some_and(|states| states.is_enabled())
     }
 
     pub fn is_can_mode(&self) -> bool {
