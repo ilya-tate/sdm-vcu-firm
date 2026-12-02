@@ -104,6 +104,7 @@ mod can_tasks {
         assert!(RX_QUEUE.try_send(Err(BusError::Crc)).is_ok());
         let frame = gen_frame(STATES_ID, &[0; 8]);
         assert!(RX_QUEUE.try_send(Ok(frame)).is_ok());
+        assert!(RX_QUEUE.try_send(Ok(gen_frame(FAULTS_ID, &[0; 8]))).is_ok());
         Timer::after_millis(10).await;
 
         assert!(RX_QUEUE.is_empty());
@@ -144,6 +145,7 @@ mod can_loopback {
 
         assert!(!MotorController.is_ready());
         assert!(queue_msg(STATES_ID, &[0; 8]));
+        assert!(queue_msg(FAULTS_ID, &[0; 8]));
         Timer::after_millis(50).await;
         assert!(MotorController.is_ready());
 

@@ -120,6 +120,16 @@ impl PayloadDecode for States {
     }
 }
 
+impl States {
+    pub const fn is_enabled(&self) -> bool {
+        self.enable_flags & 0x01 != 0
+    }
+
+    pub const fn is_locked_out(&self) -> bool {
+        self.enable_flags & 0x80 != 0
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct FaultCodes {
     pub post_faults: u32,
@@ -156,6 +166,12 @@ impl PayloadDecode for FaultCodes {
                 run_fault_hi_p1,
             ]),
         })
+    }
+}
+
+impl FaultCodes {
+    pub const fn has_fault(&self) -> bool {
+        self.post_faults != 0 || self.run_faults != 0
     }
 }
 
