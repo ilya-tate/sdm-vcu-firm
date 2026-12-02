@@ -132,6 +132,7 @@ mod read {
     #[test]
     fn forward_frame_reaches_motor_controller() {
         devices::forward_frame(&gen_frame(STATES_ID, &[0; 8]));
+        devices::forward_frame(&gen_frame(FAULTS_ID, &[0; 8]));
         assert!(MotorController.is_ready());
     }
 }
@@ -148,6 +149,12 @@ mod is_ready {
     #[test]
     fn needs_states_frame() {
         MotorController.read(&gen_frame(FAULTS_ID, &[0; 8]));
+        assert!(!MotorController.is_ready());
+    }
+
+    #[test]
+    fn needs_fault_frame() {
+        MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
         assert!(!MotorController.is_ready());
     }
 
