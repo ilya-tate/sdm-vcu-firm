@@ -174,7 +174,7 @@ mod can_loopback {
         );
 
         let extended = gen_extended(STATES_ID as u32, &[0; 8]);
-        let remote = gen_remote(STATES_ID, 8);
+        let remote = gen_remote(STATES_ID, 0);
         assert!(TX_QUEUE.try_send(extended).is_ok());
         assert!(TX_QUEUE.try_send(remote).is_ok());
         Timer::after_millis(50).await;

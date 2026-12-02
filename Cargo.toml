@@ -35,12 +35,16 @@ cortex-m-rt = "0.7.0"
 embedded-can = { version = "0.4" }
 panic-probe = { version = "1.0.0", features = ["print-defmt"] }
 embassy-sync = "0.8.0"
+embassy-futures = "0.1.2"
 
 [dev-dependencies]
 embedded-test = { version = "0.7.3", features = ["embassy-010", "defmt"] }
 
 [profile.release]
 debug = 2
+
+[profile.dev]
+opt-level = "s"
 
 [package.metadata.embassy]
 build = [
