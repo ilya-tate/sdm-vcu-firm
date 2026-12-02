@@ -1,4 +1,5 @@
 use defmt::warn;
+use embassy_futures::yield_now;
 use embassy_stm32::can::{CanRx, CanTx, Frame, enums::BusError};
 use embassy_sync::channel::{DynamicReceiver, DynamicSender};
 use embassy_time::{Duration, TimeoutError, with_timeout};
@@ -34,6 +35,7 @@ pub async fn output_sender(
                 get_frame_id(&frame)
             ),
         }
+        yield_now().await;
     }
 }
 

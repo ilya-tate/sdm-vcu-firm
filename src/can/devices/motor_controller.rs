@@ -114,9 +114,10 @@ impl Device for MotorController {
                 update(|state| state.states = Some(states));
 
                 println!(
-                    "VSM state: {}\nInverter state: {}\nInverter enabled: {}\nEnable lockout: {}\nDirection: {}",
+                    "VSM state: {}\nInverter state: {}\nCommand mode: {}\nInverter enabled: {}\nEnable lockout: {}\nDirection: {}",
                     states.vsm_state,
                     states.inverter_state,
+                    if states.is_can_mode() { "CAN" } else { "VSM" },
                     states.is_enabled(),
                     states.is_locked_out(),
                     states.direction_flags & 0x01
@@ -269,5 +270,15 @@ impl MotorController {
         let state = self.state();
         state.states.is_some_and(|states| !states.is_locked_out())
             && state.faults.is_some_and(|faults| !faults.has_fault())
+    }
+
+    pub fn is_can_mode(&self) -> bool {
+        self.state()
+            .states
+            .is_some_and(|states| states.is_can_mode())
+    }
+
+    pub fn vsm_state(&self) -> u8 {
+        self.state().states.map_or(0, |states| states.vsm_state)
     }
 }
