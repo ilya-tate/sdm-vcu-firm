@@ -11,6 +11,7 @@ pub const PARAM_ID: u16 = 0x0c1;
 const START: [u8; 8] = [0, 0, 0, 0, 0x01, 0x01, 0, 0];
 pub const STOP: [u8; 8] = [0, 0, 0, 0, 0x01, 0x00, 0, 0];
 const LOCKOUT: [u8; 8] = [0, 0, 0, 0, 0, 0, 0x80, 0];
+const VSM_CMD_MODE: [u8; 8] = [0, 0, 0, 0, 0, 0x01, 0, 0];
 pub const FAULT: [u8; 8] = [0x01, 0, 0, 0, 0, 0, 0, 0];
 
 fn ready_motor_controller() {
@@ -30,6 +31,41 @@ mod read {
         assert!(!MotorController.is_ready());
         MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
         assert!(MotorController.is_ready());
+    }
+
+    #[test]
+    fn sets_can_mode_from_states() {
+        assert!(!MotorController.is_can_mode());
+        MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
+        assert!(MotorController.is_can_mode());
+        MotorController.read(&gen_frame(STATES_ID, &VSM_CMD_MODE));
+        assert!(!MotorController.is_can_mode());
+        MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
+        assert!(MotorController.is_can_mode());
+    }
+
+    #[test]
+    fn ignores_other_cmd_mode_bits() {
+        MotorController.read(&gen_frame(STATES_ID, &[0, 0, 0, 0, 0, 0xfe, 0, 0]));
+        assert!(MotorController.is_can_mode());
+    }
+
+    #[test]
+    fn sets_vsm_state_from_states() {
+        assert!(MotorController.vsm_state() == 0);
+        for vsm_state in [5, 6, 0xff, 0] {
+            MotorController.read(&gen_frame(STATES_ID, &[vsm_state, 0, 0, 0, 0, 0, 0, 0]));
+            assert!(MotorController.vsm_state() == vsm_state);
+        }
+    }
+
+    #[test]
+    fn keeps_can_mode_on_short_states_payload() {
+        MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
+        for len in 0..8 {
+            MotorController.read(&gen_frame(STATES_ID, &VSM_CMD_MODE[..len]));
+            assert!(MotorController.is_can_mode());
+        }
     }
 
     #[test]

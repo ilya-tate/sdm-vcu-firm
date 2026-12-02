@@ -1,6 +1,6 @@
 mod payloads;
 
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use defmt::{println, warn};
 use embassy_stm32::can::Frame;
 
@@ -11,6 +11,8 @@ static IS_FIRMWARE_PRINTED: AtomicBool = AtomicBool::new(false);
 static IS_LOCKED_OUT: AtomicBool = AtomicBool::new(true);
 static IS_ENABLED: AtomicBool = AtomicBool::new(false);
 static HAS_FAULT: AtomicBool = AtomicBool::new(false);
+static VSM_STATE: AtomicU8 = AtomicU8::new(0);
+static IS_CAN_MODE: AtomicBool = AtomicBool::new(false);
 
 pub struct MotorController;
 
@@ -86,13 +88,18 @@ impl Device for MotorController {
                     return;
                 };
 
+                let is_can_mode = states.cmd_mode_flags & 0x01 == 0;
+
                 IS_LOCKED_OUT.store(states.enable_flags & 0x80 != 0, Ordering::Relaxed);
                 IS_ENABLED.store(states.enable_flags & 0x01 != 0, Ordering::Relaxed);
+                VSM_STATE.store(states.vsm_state, Ordering::Relaxed);
+                IS_CAN_MODE.store(is_can_mode, Ordering::Relaxed);
 
                 println!(
-                    "VSM state: {}\nInverter state: {}\nInverter enabled: {}\nEnable lockout: {}\nDirection: {}",
+                    "VSM state: {}\nInverter state: {}\nCommand mode: {}\nInverter enabled: {}\nEnable lockout: {}\nDirection: {}",
                     states.vsm_state,
                     states.inverter_state,
+                    if is_can_mode { "CAN" } else { "VSM" },
                     states.enable_flags & 0x01 != 0,
                     states.enable_flags & 0x80 != 0,
                     states.direction_flags & 0x01
@@ -251,5 +258,13 @@ impl MotorController {
 
     pub fn is_enabled(&self) -> bool {
         IS_ENABLED.load(Ordering::Relaxed)
+    }
+
+    pub fn is_can_mode(&self) -> bool {
+        IS_CAN_MODE.load(Ordering::Relaxed)
+    }
+
+    pub fn vsm_state(&self) -> u8 {
+        VSM_STATE.load(Ordering::Relaxed)
     }
 }

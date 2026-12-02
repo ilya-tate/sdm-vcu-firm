@@ -91,6 +91,7 @@ impl PayloadDecode for Voltages {
 pub struct States {
     pub vsm_state: u8,
     pub inverter_state: u8,
+    pub cmd_mode_flags: u8,
     pub enable_flags: u8,
     pub direction_flags: u8,
 }
@@ -103,7 +104,7 @@ impl PayloadDecode for States {
             inverter_state,
             _,
             _,
-            _,
+            cmd_mode_flags,
             enable_flags,
             direction_flags,
         ] = data
@@ -114,6 +115,7 @@ impl PayloadDecode for States {
         Some(Self {
             vsm_state,
             inverter_state,
+            cmd_mode_flags,
             enable_flags,
             direction_flags,
         })
