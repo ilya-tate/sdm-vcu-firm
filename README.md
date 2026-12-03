@@ -31,7 +31,7 @@ Formula SAE Electric Vehicle VCU firmware. Made for Sun Devil Motorsports EV at 
 | PA1  | CN8-2 (A1) | ADC1       | Accelerator pedal position 2 |
 | PB0  | CN8-4 (A3) | ADC1       | Brake pedal position         |
 | PA11 | CN10-14    | FDCAN1.RX  | CAN transceiver Rx           |
-| PA12 | CN10-16    | FDCAN1.TX  | CAN transceiver Tx           |
+| PA12 | CN10-12    | FDCAN1.TX  | CAN transceiver Tx           |
 |      | CN7-16     |            | CAN transceiver Vcc          |
 |      | CN7-20     |            | CAN transceiver Gnd          |
 
