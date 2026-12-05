@@ -9,6 +9,7 @@ use payloads::*;
 
 static IS_FIRMWARE_PRINTED: AtomicBool = AtomicBool::new(false);
 static IS_LOCKED_OUT: AtomicBool = AtomicBool::new(true);
+static IS_ENABLED: AtomicBool = AtomicBool::new(false);
 static HAS_FAULT: AtomicBool = AtomicBool::new(false);
 static VSM_STATE: AtomicU8 = AtomicU8::new(0);
 static IS_CAN_MODE: AtomicBool = AtomicBool::new(false);
@@ -90,6 +91,7 @@ impl Device for MotorController {
                 let is_can_mode = states.cmd_mode_flags & 0x01 == 0;
 
                 IS_LOCKED_OUT.store(states.enable_flags & 0x80 != 0, Ordering::Relaxed);
+                IS_ENABLED.store(states.enable_flags & 0x01 != 0, Ordering::Relaxed);
                 VSM_STATE.store(states.vsm_state, Ordering::Relaxed);
                 IS_CAN_MODE.store(is_can_mode, Ordering::Relaxed);
 
@@ -241,12 +243,21 @@ impl MotorController {
     }
 
     pub fn send_torque_cmd(&self, torque: u16) {
+        if !self.is_ready() {
+            self.send_stop_cmd();
+            return;
+        }
+
         // TODO: Add checks for direction, inverter mode,  and faults
         self.write(&CmdPayload::torque(torque));
     }
 
     pub fn is_ready(&self) -> bool {
         !IS_LOCKED_OUT.load(Ordering::Relaxed) && !HAS_FAULT.load(Ordering::Relaxed)
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        IS_ENABLED.load(Ordering::Relaxed)
     }
 
     pub fn is_can_mode(&self) -> bool {
