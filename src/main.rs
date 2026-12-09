@@ -10,15 +10,12 @@ use crate::can::devices::motor_controller::MotorController;
 
 use defmt::{println, trace};
 use embassy_executor::Spawner;
-use embassy_stm32::adc::SampleTime;
 
 use {defmt_rtt as _, panic_probe as _};
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
     let init::Resources {
-        mut adc,
-        mut pedal_pin,
         mut wdg,
         can_props,
         mut ticker,
@@ -31,21 +28,15 @@ async fn main(spawner: Spawner) {
         wdg.pet();
         ticker.next().await;
 
-        let adc_input = adc.blocking_read(&mut pedal_pin, SampleTime::CYCLES24_5);
-        let torque = pedals::APPS1.percent(adc_input).map_or(0, pedals::torque);
-
-        if MotorController.is_ready() {
-            MotorController.send_torque_cmd(torque);
-        } else {
-            MotorController.send_stop_cmd();
-        }
+        let pedals = pedals::state();
+        MotorController.send_torque_cmd(pedals.torque);
 
         if tick.is_multiple_of(100) {
-            let adc_voltage = adc_input as u32 * 3300 / 4095;
-            println!(
-                "Pedal: {} raw, {} mV, {} torque",
-                adc_input, adc_voltage, torque
-            );
+            println!("Requested torque: {}", pedals.torque);
+            println!("Ready: {}", MotorController.is_ready());
+            println!("Enabled: {}", MotorController.is_enabled());
+            println!("CAN mode: {}", MotorController.is_can_mode());
+            println!("VSM state: {}", MotorController.vsm_state());
         }
 
         // Error logger matches controller send rate
@@ -53,9 +44,6 @@ async fn main(spawner: Spawner) {
             trace!("Log: {}", log);
             log += 1;
             can::log_bus_errs(&can_props);
-            if torque == 0 {
-                MotorController.clear_faults();
-            }
         }
         tick = tick.wrapping_add(1);
     }

@@ -1,7 +1,11 @@
+use core::sync::atomic::{AtomicU8, Ordering};
+
 use crate::can::devices::{PayloadDecode, PayloadEncode, le_i16_decode};
 
 pub const CMD_ID: u16 = 0x0c0;
 pub const PARAM_ID: u16 = 0x0c1;
+
+static ROLLING_COUNTER: AtomicU8 = AtomicU8::new(0);
 
 #[derive(Clone, Copy)]
 pub struct Temperatures1 {
@@ -359,7 +363,8 @@ impl PayloadEncode for CmdPayload {
             // Direction
             self.direction as u8,
             // Inverter mode
-            self.inverter_mode as u8,
+            self.inverter_mode as u8
+                | (ROLLING_COUNTER.fetch_add(1, Ordering::Relaxed) & 0x0f) << 4,
             // Torque limit
             torque_limit[0],
             torque_limit[1],

@@ -1,4 +1,4 @@
-use sdm_vcu_firm::pedals::{APPS1, torque};
+use sdm_vcu_firm::pedals::{APPS1, APPS2, BRAKE, torque};
 
 #[embedded_test::tests]
 mod percent {
@@ -7,36 +7,38 @@ mod percent {
 
     #[test]
     fn rejects_out_of_range() {
-        for raw in [0, 49, 4001, 4095, u16::MAX] {
+        for raw in [4101, u16::MAX] {
             assert_eq!(APPS1.percent(raw), None);
         }
     }
 
     #[test]
     fn accepts_range_limits() {
-        assert_eq!(APPS1.percent(50), Some(0));
-        assert_eq!(APPS1.percent(4000), Some(100));
+        assert_eq!(APPS1.percent(0), Some(0));
+        assert_eq!(APPS1.percent(4100), Some(100));
     }
 
     #[test]
     fn reads_zero_in_deadband() {
-        for raw in [149, 150, 151, 199, 200, 201] {
+        for raw in [0, 1, 9, 10] {
             assert_eq!(APPS1.percent(raw), Some(0));
         }
     }
 
     #[test]
     fn rounds_down() {
-        assert_eq!(APPS1.percent(236), Some(0));
-        assert_eq!(APPS1.percent(237), Some(1));
-        assert_eq!(APPS1.percent(2049), Some(49));
-        assert_eq!(APPS1.percent(2050), Some(50));
-        assert_eq!(APPS1.percent(3899), Some(99));
+        assert_eq!(APPS1.percent(49), Some(0));
+        assert_eq!(APPS1.percent(50), Some(1));
+        assert_eq!(APPS1.percent(2004), Some(49));
+        assert_eq!(APPS1.percent(2005), Some(50));
+        assert_eq!(APPS2.percent(2005), Some(50));
+        assert_eq!(BRAKE.percent(2005), Some(50));
+        assert_eq!(APPS1.percent(3999), Some(99));
     }
 
     #[test]
     fn caps_at_full() {
-        for raw in [3900, 3901, 3999] {
+        for raw in [4000, 4001, 4095, 4100] {
             assert_eq!(APPS1.percent(raw), Some(100));
         }
     }
@@ -44,7 +46,7 @@ mod percent {
     #[test]
     fn never_decreases() {
         let mut last = 0;
-        for raw in 50..=4000 {
+        for raw in 0..=4100 {
             let percent = APPS1.percent(raw).unwrap();
             assert!(percent >= last && percent <= 100);
             last = percent;
