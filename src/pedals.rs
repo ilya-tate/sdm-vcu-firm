@@ -1,17 +1,16 @@
-use core::sync::atomic::{AtomicBool, AtomicU16, Ordering};
+use core::cell::Cell;
+use defmt::println;
 use embassy_stm32::Peri;
 use embassy_stm32::adc::{Adc, SampleTime};
 use embassy_stm32::peripherals::{ADC1, PA0, PA1, PB0};
-use embassy_time::{Duration, Instant, Ticker};
+use embassy_sync::blocking_mutex::{Mutex, raw::ThreadModeRawMutex};
+use embassy_time::{Duration, Ticker};
 
 // Brake checking
 const BRAKE_THRESH: u8 = 10;
-const BRAKE_PLAUS_THRESH: u8 = 25;
-const BRAKE_PLAUS_RESET_THRESH: u8 = 5;
 
 // APPS checking
 const APPS_DIFF_THRESH: u8 = 10;
-const APPS_FAULT_TIME: Duration = Duration::from_millis(100);
 
 // Sensor
 const MAX_RANGE: u16 = 100;
@@ -20,7 +19,27 @@ const MAX_TORQUE: u16 = 1000;
 // Task loop
 const TICK: Duration = Duration::from_millis(10);
 
-pub static TORQUE: AtomicU16 = AtomicU16::new(0);
+#[derive(Clone, Copy)]
+pub struct PedalState {
+    pub torque: u16,
+}
+
+impl PedalState {
+    pub const INITIAL: Self = Self { torque: 0 };
+
+    pub fn from_readings(apps1: Option<u8>, apps2: Option<u8>, brake: Option<u8>) -> Self {
+        Self {
+            torque: torque(throttle(apps1, apps2, brake)),
+        }
+    }
+}
+
+static STATE: Mutex<ThreadModeRawMutex, Cell<PedalState>> =
+    Mutex::new(Cell::new(PedalState::INITIAL));
+
+pub fn state() -> PedalState {
+    STATE.lock(Cell::get)
+}
 
 pub struct Resources {
     pub adc: Adc<'static, ADC1>,
@@ -36,28 +55,24 @@ pub struct PedalSensor {
     min: u16,
     max: u16,
     deadzone: u16,
-    is_released: AtomicBool,
 }
 
 pub static APPS1: PedalSensor = PedalSensor {
-    min: 150,
-    max: 3900,
-    deadzone: 50,
-    is_released: AtomicBool::new(false),
+    min: 0,
+    max: 4000,
+    deadzone: 10,
 };
 
 pub static APPS2: PedalSensor = PedalSensor {
-    min: 150,
-    max: 3900,
-    deadzone: 50,
-    is_released: AtomicBool::new(false),
+    min: 0,
+    max: 4000,
+    deadzone: 10,
 };
 
 pub static BRAKE: PedalSensor = PedalSensor {
-    min: 150,
-    max: 3900,
-    deadzone: 50,
-    is_released: AtomicBool::new(false),
+    min: 0,
+    max: 4000,
+    deadzone: 10,
 };
 
 impl PedalSensor {
@@ -81,41 +96,31 @@ impl PedalSensor {
         // Read whatever input
         Some(((raw - start) as u32 * 100 / (self.max - start) as u32) as u8)
     }
-
-    pub fn is_released(&self) -> bool {
-        self.is_released.load(Ordering::Relaxed)
-    }
 }
 
 pub const fn torque(percent: u8) -> u16 {
     (percent as u32 * MAX_TORQUE as u32 / 100) as u16
 }
 
-pub fn check_apps_plaus(apps1: u8, apps2: u8, fault_at: &mut Option<Instant>) -> bool {
-    // Ensure both APPS sensors are reading similarly
-    if apps1.abs_diff(apps2) <= APPS_DIFF_THRESH {
-        *fault_at = None;
-        return true;
+pub fn throttle(apps1: Option<u8>, apps2: Option<u8>, brake: Option<u8>) -> u8 {
+    match (apps1, apps2, brake) {
+        (Some(apps1), Some(apps2), Some(brake)) => {
+            let is_throttle_allowed =
+                brake < BRAKE_THRESH && apps1.abs_diff(apps2) <= APPS_DIFF_THRESH;
+            if is_throttle_allowed {
+                apps1.min(apps2)
+            } else {
+                0
+            }
+        }
+        _ => 0,
     }
-
-    fault_at.get_or_insert_with(Instant::now).elapsed() < APPS_FAULT_TIME
-}
-
-pub const fn check_brake_fault(is_fault: bool, throttle: u8, brake: u8) -> bool {
-    if brake >= BRAKE_THRESH && throttle > BRAKE_PLAUS_THRESH {
-        return true;
-    } else if throttle < BRAKE_PLAUS_RESET_THRESH {
-        return false;
-    }
-
-    return is_fault;
 }
 
 #[embassy_executor::task]
 pub async fn pedal_processor(mut resources: Resources) -> ! {
     let mut ticker = Ticker::every(TICK);
-    let mut is_brake_fault = true;
-    let mut prev_apps_fault_at: Option<Instant> = None;
+    let mut tick: u32 = 0;
 
     loop {
         ticker.next().await;
@@ -134,25 +139,21 @@ pub async fn pedal_processor(mut resources: Resources) -> ! {
         let apps2 = APPS2.percent(apps2_read);
         let brake = BRAKE.percent(brake_read);
 
-        APPS1.is_released.store(apps1 == Some(0), Ordering::Relaxed);
-        APPS2.is_released.store(apps2 == Some(0), Ordering::Relaxed);
-        BRAKE.is_released.store(brake == Some(0), Ordering::Relaxed);
+        let state = PedalState::from_readings(apps1, apps2, brake);
+        STATE.lock(|cell| cell.set(state));
 
-        let throttle = match (apps1, apps2, brake) {
-            (Some(apps1), Some(apps2), Some(brake)) => {
-                is_brake_fault = check_brake_fault(is_brake_fault, apps1.max(apps2), brake);
-                let is_apps_plaus = check_apps_plaus(apps1, apps2, &mut prev_apps_fault_at);
-                let is_send_torque_allowed = is_apps_plaus && !is_brake_fault;
-                if is_send_torque_allowed {
-                    apps1.min(apps2)
-                } else {
-                    0
-                }
-            }
-
-            _ => 0,
-        };
-
-        TORQUE.store(torque(throttle), Ordering::Relaxed);
+        if tick.is_multiple_of(100) {
+            println!("APPS1: {} raw, {}%", apps1_read, apps1);
+            println!("APPS2: {} raw, {}%", apps2_read, apps2);
+            println!("Brake: {} raw, {}%", brake_read, brake);
+            println!(
+                "Invalid sensors: APPS1={}, APPS2={}, Brake={}",
+                apps1.is_none(),
+                apps2.is_none(),
+                brake.is_none()
+            );
+            println!("Requested torque: {}", state.torque);
+        }
+        tick = tick.wrapping_add(1);
     }
 }

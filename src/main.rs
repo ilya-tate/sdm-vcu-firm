@@ -8,7 +8,6 @@ mod pedals;
 
 use crate::can::devices::motor_controller::MotorController;
 
-use core::sync::atomic::Ordering;
 use defmt::{println, trace};
 use embassy_executor::Spawner;
 
@@ -29,30 +28,15 @@ async fn main(spawner: Spawner) {
         wdg.pet();
         ticker.next().await;
 
-        // Grab the globals each cycle
-        let torque = pedals::TORQUE.load(Ordering::Relaxed);
-        let apps_is_released = pedals::APPS1.is_released() && pedals::APPS2.is_released();
-        // Constantly read and send torque to motor
-        // TODO: Use w/ state machine
-        if MotorController.is_ready() {
-            if MotorController.is_enabled() {
-                MotorController.send_torque_cmd(torque);
-            } else if apps_is_released {
-                MotorController.send_start_cmd();
-            } else {
-                MotorController.send_stop_cmd();
-            }
-        } else {
-            MotorController.send_stop_cmd();
-        }
+        let pedals = pedals::state();
+        MotorController.send_torque_cmd(pedals.torque);
 
         if tick.is_multiple_of(100) {
-            println!(
-                "Torque: {}\nReady: {}\nEnabled: {}",
-                torque,
-                MotorController.is_ready(),
-                MotorController.is_enabled()
-            );
+            println!("Requested torque: {}", pedals.torque);
+            println!("Ready: {}", MotorController.is_ready());
+            println!("Enabled: {}", MotorController.is_enabled());
+            println!("CAN mode: {}", MotorController.is_can_mode());
+            println!("VSM state: {}", MotorController.vsm_state());
         }
 
         // Error logger matches controller send rate
@@ -60,9 +44,6 @@ async fn main(spawner: Spawner) {
             trace!("Log: {}", log);
             log += 1;
             can::log_bus_errs(&can_props);
-            if torque == 0 {
-                MotorController.clear_faults();
-            }
         }
         tick = tick.wrapping_add(1);
     }
