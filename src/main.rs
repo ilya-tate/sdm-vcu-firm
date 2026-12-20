@@ -1,12 +1,8 @@
 #![no_std]
 #![no_main]
 
-mod can;
-mod clocks;
-mod init;
-mod pedals;
-
-use crate::can::devices::motor_controller::MotorController;
+use sdm_vcu_firm::can::devices::motor_controller::MotorController;
+use sdm_vcu_firm::{can, init, pedals};
 
 use defmt::{println, trace};
 use embassy_executor::Spawner;
