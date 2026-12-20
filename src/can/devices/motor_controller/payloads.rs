@@ -446,20 +446,11 @@ impl PayloadEncode for CmdPayload {
 }
 
 impl CmdPayload {
-    pub const START: Self = Self {
-        torque_cmd: 0,
-        speed_cmd: 0,
-        direction: Direction::Forward,
-        inverter_mode: InverterMode::Enable,
-        torque_limit: 0,
-    };
+    pub const START: Self = Self::torque(0);
 
     pub const STOP: Self = Self {
-        torque_cmd: 0,
-        speed_cmd: 0,
-        direction: Direction::Forward,
         inverter_mode: InverterMode::Disable,
-        torque_limit: 0,
+        ..Self::START
     };
 
     pub const fn torque(torque_cmd: u16) -> Self {
