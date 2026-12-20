@@ -34,6 +34,21 @@ mod read {
     }
 
     #[test]
+    fn tracks_enable_from_valid_states() {
+        assert!(!MotorController.is_enabled());
+        MotorController.read(&gen_frame(STATES_ID, &[0, 0, 0, 0, 0, 0, 0x01, 0]));
+        assert!(MotorController.is_enabled());
+
+        for len in 0..8 {
+            MotorController.read(&gen_frame(STATES_ID, &[0; 8][..len]));
+            assert!(MotorController.is_enabled());
+        }
+
+        MotorController.read(&gen_frame(STATES_ID, &[0, 0, 0, 0, 0, 0, 0xfe, 0]));
+        assert!(!MotorController.is_enabled());
+    }
+
+    #[test]
     fn sets_can_mode_from_states() {
         assert!(!MotorController.is_can_mode());
         MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
@@ -168,6 +183,7 @@ mod read {
     #[test]
     fn forward_frame_reaches_motor_controller() {
         devices::forward_frame(&gen_frame(STATES_ID, &[0; 8]));
+        devices::forward_frame(&gen_frame(FAULTS_ID, &[0; 8]));
         assert!(MotorController.is_ready());
     }
 }
@@ -184,6 +200,12 @@ mod is_ready {
     #[test]
     fn needs_states_frame() {
         MotorController.read(&gen_frame(FAULTS_ID, &[0; 8]));
+        assert!(!MotorController.is_ready());
+    }
+
+    #[test]
+    fn needs_fault_frame() {
+        MotorController.read(&gen_frame(STATES_ID, &[0; 8]));
         assert!(!MotorController.is_ready());
     }
 

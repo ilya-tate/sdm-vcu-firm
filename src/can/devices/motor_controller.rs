@@ -1,18 +1,41 @@
 mod payloads;
 
-use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use core::cell::Cell;
+use core::sync::atomic::{AtomicBool, Ordering};
 use defmt::{println, warn};
 use embassy_stm32::can::Frame;
+use embassy_sync::blocking_mutex::Mutex;
+use embassy_sync::blocking_mutex::raw::ThreadModeRawMutex;
 
 use crate::can::{devices::Device, get_frame_id};
 use payloads::*;
 
 static IS_FIRMWARE_PRINTED: AtomicBool = AtomicBool::new(false);
-static IS_LOCKED_OUT: AtomicBool = AtomicBool::new(true);
-static IS_ENABLED: AtomicBool = AtomicBool::new(false);
-static HAS_FAULT: AtomicBool = AtomicBool::new(false);
-static VSM_STATE: AtomicU8 = AtomicU8::new(0);
-static IS_CAN_MODE: AtomicBool = AtomicBool::new(false);
+static STATE: Mutex<ThreadModeRawMutex, Cell<MotorControllerState>> =
+    Mutex::new(Cell::new(MotorControllerState::new()));
+
+#[derive(Clone, Copy)]
+pub struct MotorControllerState {
+    pub states: Option<States>,
+    pub faults: Option<FaultCodes>,
+}
+
+impl MotorControllerState {
+    const fn new() -> Self {
+        Self {
+            states: None,
+            faults: None,
+        }
+    }
+}
+
+fn update(f: impl FnOnce(&mut MotorControllerState)) {
+    STATE.lock(|cell| {
+        let mut state = cell.get();
+        f(&mut state);
+        cell.set(state);
+    });
+}
 
 pub struct MotorController;
 
@@ -88,18 +111,13 @@ impl Device for MotorController {
                     return;
                 };
 
-                let is_can_mode = states.is_can_mode();
-
-                IS_LOCKED_OUT.store(states.is_locked_out(), Ordering::Relaxed);
-                IS_ENABLED.store(states.is_enabled(), Ordering::Relaxed);
-                VSM_STATE.store(states.vsm_state, Ordering::Relaxed);
-                IS_CAN_MODE.store(is_can_mode, Ordering::Relaxed);
+                update(|state| state.states = Some(states));
 
                 println!(
                     "VSM state: {}\nInverter state: {}\nCommand mode: {}\nInverter enabled: {}\nEnable lockout: {}\nDirection: {}",
                     states.vsm_state,
                     states.inverter_state,
-                    if is_can_mode { "CAN" } else { "VSM" },
+                    if states.is_can_mode() { "CAN" } else { "VSM" },
                     states.is_enabled(),
                     states.is_locked_out(),
                     states.direction_flags & 0x01
@@ -112,10 +130,7 @@ impl Device for MotorController {
                     return;
                 };
 
-                HAS_FAULT.store(
-                    faults.post_faults != 0 || faults.run_faults != 0,
-                    Ordering::Relaxed,
-                );
+                update(|state| state.faults = Some(faults));
 
                 println!(
                     "POST faults: 0x{:08x}\nRun faults: 0x{:08x}",
@@ -239,19 +254,29 @@ impl MotorController {
         self.write(&CmdPayload::torque(torque));
     }
 
+    pub fn state(&self) -> MotorControllerState {
+        STATE.lock(|state| state.get())
+    }
+
     pub fn is_ready(&self) -> bool {
-        !IS_LOCKED_OUT.load(Ordering::Relaxed) && !HAS_FAULT.load(Ordering::Relaxed)
+        let state = self.state();
+        state.states.is_some_and(|states| !states.is_locked_out())
+            && state.faults.is_some_and(|faults| !faults.has_fault())
     }
 
     pub fn is_enabled(&self) -> bool {
-        IS_ENABLED.load(Ordering::Relaxed)
+        self.state()
+            .states
+            .is_some_and(|states| states.is_enabled())
     }
 
     pub fn is_can_mode(&self) -> bool {
-        IS_CAN_MODE.load(Ordering::Relaxed)
+        self.state()
+            .states
+            .is_some_and(|states| states.is_can_mode())
     }
 
     pub fn vsm_state(&self) -> u8 {
-        VSM_STATE.load(Ordering::Relaxed)
+        self.state().states.map_or(0, |states| states.vsm_state)
     }
 }

@@ -105,15 +105,15 @@ pub struct States {
 }
 
 impl States {
-    pub fn is_locked_out(&self) -> bool {
+    pub const fn is_locked_out(&self) -> bool {
         self.enable_flags & ENABLE_LOCKOUT_FLAG != 0
     }
 
-    pub fn is_enabled(&self) -> bool {
+    pub const fn is_enabled(&self) -> bool {
         self.enable_flags & INVERTER_ENABLED_FLAG != 0
     }
 
-    pub fn is_can_mode(&self) -> bool {
+    pub const fn is_can_mode(&self) -> bool {
         self.cmd_mode_flags & COMMAND_MODE_FLAG == 0
     }
 }
@@ -180,6 +180,12 @@ impl PayloadDecode for FaultCodes {
                 run_fault_hi_p1,
             ]),
         })
+    }
+}
+
+impl FaultCodes {
+    pub const fn has_fault(&self) -> bool {
+        self.post_faults != 0 || self.run_faults != 0
     }
 }
 
