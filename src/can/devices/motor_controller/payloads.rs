@@ -299,6 +299,27 @@ impl ParamPayload {
 }
 
 #[derive(Clone, Copy)]
+pub struct ParamReq {
+    pub address: u16,
+    pub mode: u8,
+    pub data: u16,
+}
+
+impl PayloadDecode for ParamReq {
+    fn decode(data: &[u8]) -> Option<Self> {
+        let &[address_p0, address_p1, mode, _, data_p0, data_p1, _, _] = data else {
+            return None;
+        };
+
+        Some(Self {
+            address: u16::from_le_bytes([address_p0, address_p1]),
+            mode,
+            data: u16::from_le_bytes([data_p0, data_p1]),
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
 pub struct ParamRes {
     pub address: u16,
     pub is_write_success: bool,
@@ -335,7 +356,41 @@ impl PayloadDecode for ParamRes {
 }
 
 // CMD STUFF
-// Write only, cmds cannot be received
+
+#[derive(Clone, Copy)]
+pub struct CmdReq {
+    pub torque_cmd: u16,
+    pub speed_cmd: u16,
+    pub direction: u8,
+    pub inverter_mode: u8,
+    pub torque_limit: u16,
+}
+
+impl PayloadDecode for CmdReq {
+    fn decode(data: &[u8]) -> Option<Self> {
+        let &[
+            torque_cmd_p0,
+            torque_cmd_p1,
+            speed_cmd_p0,
+            speed_cmd_p1,
+            direction,
+            inverter_mode,
+            torque_limit_p0,
+            torque_limit_p1,
+        ] = data
+        else {
+            return None;
+        };
+
+        Some(Self {
+            torque_cmd: u16::from_le_bytes([torque_cmd_p0, torque_cmd_p1]),
+            speed_cmd: u16::from_le_bytes([speed_cmd_p0, speed_cmd_p1]),
+            direction,
+            inverter_mode,
+            torque_limit: u16::from_le_bytes([torque_limit_p0, torque_limit_p1]),
+        })
+    }
+}
 
 #[derive(Clone, Copy)]
 pub enum Direction {
