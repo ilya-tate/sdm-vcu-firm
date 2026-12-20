@@ -10,7 +10,7 @@ use embassy_time::{Duration, Ticker};
 const BRAKE_THRESH: u8 = 10;
 
 // APPS checking
-const APPS_DIFF_THRESH: u8 = 10;
+const APPS_DIFF_THRESH: u8 = 150;
 
 // Sensor
 const MAX_RANGE: u16 = 100;
@@ -58,20 +58,20 @@ pub struct PedalSensor {
 }
 
 pub static APPS1: PedalSensor = PedalSensor {
-    min: 0,
-    max: 4000,
+    min: 100,
+    max: 3000,
     deadzone: 10,
 };
 
 pub static APPS2: PedalSensor = PedalSensor {
-    min: 0,
-    max: 4000,
+    min: 100,
+    max: 3000,
     deadzone: 10,
 };
 
 pub static BRAKE: PedalSensor = PedalSensor {
-    min: 0,
-    max: 4000,
+    min: 100,
+    max: 3000,
     deadzone: 10,
 };
 

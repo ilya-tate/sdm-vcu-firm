@@ -7,7 +7,7 @@ mod percent {
 
     #[test]
     fn rejects_out_of_range() {
-        for raw in [4101, u16::MAX] {
+        for raw in [3101, u16::MAX] {
             assert_eq!(APPS1.percent(raw), None);
         }
     }
@@ -15,30 +15,30 @@ mod percent {
     #[test]
     fn accepts_range_limits() {
         assert_eq!(APPS1.percent(0), Some(0));
-        assert_eq!(APPS1.percent(4100), Some(100));
+        assert_eq!(APPS1.percent(3100), Some(100));
     }
 
     #[test]
     fn reads_zero_in_deadband() {
-        for raw in [0, 1, 9, 10] {
+        for raw in [100, 101, 109, 110] {
             assert_eq!(APPS1.percent(raw), Some(0));
         }
     }
 
     #[test]
     fn rounds_down() {
-        assert_eq!(APPS1.percent(49), Some(0));
-        assert_eq!(APPS1.percent(50), Some(1));
-        assert_eq!(APPS1.percent(2004), Some(49));
-        assert_eq!(APPS1.percent(2005), Some(50));
-        assert_eq!(APPS2.percent(2005), Some(50));
-        assert_eq!(BRAKE.percent(2005), Some(50));
-        assert_eq!(APPS1.percent(3999), Some(99));
+        assert_eq!(APPS1.percent(138), Some(0));
+        assert_eq!(APPS1.percent(139), Some(1));
+        assert_eq!(APPS1.percent(1554), Some(49));
+        assert_eq!(APPS1.percent(1555), Some(50));
+        assert_eq!(APPS2.percent(1555), Some(50));
+        assert_eq!(BRAKE.percent(1555), Some(50));
+        assert_eq!(APPS1.percent(2999), Some(99));
     }
 
     #[test]
     fn caps_at_full() {
-        for raw in [4000, 4001, 4095, 4100] {
+        for raw in [3000, 3001, 3095, 3100] {
             assert_eq!(APPS1.percent(raw), Some(100));
         }
     }
@@ -46,7 +46,7 @@ mod percent {
     #[test]
     fn never_decreases() {
         let mut last = 0;
-        for raw in 0..=4100 {
+        for raw in 0..=3100 {
             let percent = APPS1.percent(raw).unwrap();
             assert!(percent >= last && percent <= 100);
             last = percent;
