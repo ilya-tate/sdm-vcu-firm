@@ -28,7 +28,8 @@ pub fn get_frame_id(frame: &Frame) -> u32 {
     }
 }
 
-pub fn queue_msg(id: u16, payload: &[u8]) -> bool {
+// Send can frame to input queue
+pub fn queue_frame(id: u16, payload: &[u8]) -> bool {
     let Some(frame) = try_frame_build(id, payload) else {
         return false;
     };
@@ -57,6 +58,7 @@ pub fn try_frame_build(id: u16, payload: &[u8]) -> Option<Frame> {
     }
 }
 
+// Ensure frame is standard CAN and contains data
 pub fn is_valid_frame(frame: &Frame) -> bool {
     // Ensure standard 2.0 frame
     if matches!(frame.id(), Id::Extended(_)) {

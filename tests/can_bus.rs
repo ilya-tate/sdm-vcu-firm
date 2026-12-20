@@ -2,7 +2,9 @@ use defmt::assert_eq;
 use embassy_stm32::can::{Can, Frame, OperatingMode};
 use embedded_can::StandardId;
 
-use sdm_vcu_firm::can::{self, TX_QUEUE, get_frame_id, is_valid_frame, queue_msg, try_frame_build};
+use sdm_vcu_firm::can::{
+    self, TX_QUEUE, get_frame_id, is_valid_frame, queue_frame, try_frame_build,
+};
 use sdm_vcu_firm::clocks;
 
 use crate::motor_controller::STATES_ID;
@@ -31,7 +33,7 @@ pub fn check_tx_empty() {
 
 pub fn fill_tx() {
     for _ in 0..TX_QUEUE.capacity() {
-        assert!(queue_msg(0x123, &[0; 8]));
+        assert!(queue_frame(0x123, &[0; 8]));
     }
 }
 
@@ -147,19 +149,19 @@ mod is_valid_frame {
 }
 
 #[embedded_test::tests]
-mod queue_msg {
+mod queue_frame {
     use super::*;
 
     #[test]
     fn queues_frame() {
-        assert!(queue_msg(0x0c0, &[1, 2, 3, 4, 5, 6, 7, 8]));
+        assert!(queue_frame(0x0c0, &[1, 2, 3, 4, 5, 6, 7, 8]));
         check_tx(0x0c0, [1, 2, 3, 4, 5, 6, 7, 8]);
         check_tx_empty();
     }
 
     #[test]
     fn queues_empty_payload() {
-        assert!(queue_msg(0x0c0, &[]));
+        assert!(queue_frame(0x0c0, &[]));
         assert!(TX_QUEUE.try_receive().unwrap().data().is_empty());
         check_tx_empty();
     }
@@ -167,7 +169,7 @@ mod queue_msg {
     #[test]
     fn keeps_order() {
         for id in [0x7ff, 0x000, 0x0c0] {
-            assert!(queue_msg(id, &[0; 8]));
+            assert!(queue_frame(id, &[0; 8]));
         }
         for id in [0x7ff, 0x000, 0x0c0] {
             check_tx(id, [0; 8]);
@@ -177,15 +179,15 @@ mod queue_msg {
 
     #[test]
     fn rejects_bad_frame() {
-        assert!(!queue_msg(0x0c0, &[0; 9]));
-        assert!(!queue_msg(0x800, &[0; 8]));
+        assert!(!queue_frame(0x0c0, &[0; 9]));
+        assert!(!queue_frame(0x800, &[0; 8]));
         check_tx_empty();
     }
 
     #[test]
     fn drops_when_full() {
         fill_tx();
-        assert!(!queue_msg(0x0c0, &[0xff; 8]));
+        assert!(!queue_frame(0x0c0, &[0xff; 8]));
         for _ in 0..TX_QUEUE.capacity() {
             check_tx(0x123, [0; 8]);
         }
@@ -195,9 +197,9 @@ mod queue_msg {
     #[test]
     fn recovers_after_full() {
         fill_tx();
-        assert!(!queue_msg(0x0c0, &[0; 8]));
+        assert!(!queue_frame(0x0c0, &[0; 8]));
         check_tx(0x123, [0; 8]);
-        assert!(queue_msg(0x0c0, &[0; 8]));
-        assert!(!queue_msg(0x0c0, &[0; 8]));
+        assert!(queue_frame(0x0c0, &[0; 8]));
+        assert!(!queue_frame(0x0c0, &[0; 8]));
     }
 }

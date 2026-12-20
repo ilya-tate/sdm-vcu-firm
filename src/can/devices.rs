@@ -1,6 +1,6 @@
 pub mod motor_controller;
 
-use super::queue_msg;
+use super::queue_frame;
 use embassy_stm32::can::Frame;
 use motor_controller::MotorController;
 
@@ -10,7 +10,7 @@ pub trait Device {
     fn name(&self) -> &'static str;
     fn read(&self, frame: &Frame);
     fn write(&self, payload: &dyn PayloadEncode) {
-        queue_msg(payload.id(), &payload.encode());
+        queue_frame(payload.id(), &payload.encode());
     }
     fn decode<T: PayloadDecode>(&self, frame: &Frame) -> Option<T>
     where

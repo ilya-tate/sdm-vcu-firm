@@ -5,7 +5,7 @@ use embassy_stm32::rcc::{APBPrescaler, Sysclk, mux};
 use embassy_time::{Duration, Timer, block_for};
 
 use sdm_vcu_firm::can::devices::motor_controller::MotorController;
-use sdm_vcu_firm::can::{self, RX_QUEUE, TX_QUEUE, get_frame_id, queue_msg};
+use sdm_vcu_firm::can::{self, RX_QUEUE, TX_QUEUE, get_frame_id, queue_frame};
 use sdm_vcu_firm::init;
 
 use crate::can_bus::{
@@ -143,15 +143,15 @@ mod can_loopback {
         );
 
         assert!(!MotorController.is_ready());
-        assert!(queue_msg(STATES_ID, &[0; 8]));
+        assert!(queue_frame(STATES_ID, &[0; 8]));
         Timer::after_millis(50).await;
         assert!(MotorController.is_ready());
 
-        assert!(queue_msg(FAULTS_ID, &FAULT));
+        assert!(queue_frame(FAULTS_ID, &FAULT));
         Timer::after_millis(50).await;
         assert!(!MotorController.is_ready());
 
-        assert!(queue_msg(FAULTS_ID, &[0; 8]));
+        assert!(queue_frame(FAULTS_ID, &[0; 8]));
         Timer::after_millis(50).await;
         assert!(MotorController.is_ready());
 
@@ -180,7 +180,7 @@ mod can_loopback {
         assert!(TX_QUEUE.is_empty());
         assert!(RX_QUEUE.is_empty());
 
-        assert!(queue_msg(STATES_ID, &[0; 8]));
+        assert!(queue_frame(STATES_ID, &[0; 8]));
         Timer::after_millis(50).await;
         assert!(matches!(RX_QUEUE.try_receive(), Ok(Ok(_))));
     }
@@ -200,7 +200,7 @@ mod can_loopback {
         assert!(TX_QUEUE.is_empty());
         assert!(RX_QUEUE.is_full());
 
-        assert!(queue_msg(0x0c0, &[0; 8]));
+        assert!(queue_frame(0x0c0, &[0; 8]));
         Timer::after_millis(50).await;
         for _ in 0..RX_QUEUE.capacity() {
             let frame = RX_QUEUE.try_receive().unwrap().unwrap();
@@ -208,7 +208,7 @@ mod can_loopback {
         }
         assert!(RX_QUEUE.is_empty());
 
-        assert!(queue_msg(0x0c0, &[0; 8]));
+        assert!(queue_frame(0x0c0, &[0; 8]));
         Timer::after_millis(50).await;
         assert!(RX_QUEUE.len() == 1);
         assert!(matches!(
