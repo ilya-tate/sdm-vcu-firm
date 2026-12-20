@@ -5,6 +5,10 @@ use crate::can::devices::{PayloadDecode, PayloadEncode, le_i16_decode};
 pub const CMD_ID: u16 = 0x0c0;
 pub const PARAM_ID: u16 = 0x0c1;
 
+const ENABLE_LOCKOUT_FLAG: u8 = 0x80;
+const INVERTER_ENABLED_FLAG: u8 = 0x01;
+const COMMAND_MODE_FLAG: u8 = 0x01;
+
 static ROLLING_COUNTER: AtomicU8 = AtomicU8::new(0);
 
 #[derive(Clone, Copy)]
@@ -98,6 +102,20 @@ pub struct States {
     pub cmd_mode_flags: u8,
     pub enable_flags: u8,
     pub direction_flags: u8,
+}
+
+impl States {
+    pub fn is_locked_out(&self) -> bool {
+        self.enable_flags & ENABLE_LOCKOUT_FLAG != 0
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.enable_flags & INVERTER_ENABLED_FLAG != 0
+    }
+
+    pub fn is_can_mode(&self) -> bool {
+        self.cmd_mode_flags & COMMAND_MODE_FLAG == 0
+    }
 }
 
 impl PayloadDecode for States {

@@ -88,10 +88,10 @@ impl Device for MotorController {
                     return;
                 };
 
-                let is_can_mode = states.cmd_mode_flags & 0x01 == 0;
+                let is_can_mode = states.is_can_mode();
 
-                IS_LOCKED_OUT.store(states.enable_flags & 0x80 != 0, Ordering::Relaxed);
-                IS_ENABLED.store(states.enable_flags & 0x01 != 0, Ordering::Relaxed);
+                IS_LOCKED_OUT.store(states.is_locked_out(), Ordering::Relaxed);
+                IS_ENABLED.store(states.is_enabled(), Ordering::Relaxed);
                 VSM_STATE.store(states.vsm_state, Ordering::Relaxed);
                 IS_CAN_MODE.store(is_can_mode, Ordering::Relaxed);
 
@@ -100,8 +100,8 @@ impl Device for MotorController {
                     states.vsm_state,
                     states.inverter_state,
                     if is_can_mode { "CAN" } else { "VSM" },
-                    states.enable_flags & 0x01 != 0,
-                    states.enable_flags & 0x80 != 0,
+                    states.is_enabled(),
+                    states.is_locked_out(),
                     states.direction_flags & 0x01
                 );
             }
