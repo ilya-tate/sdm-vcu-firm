@@ -45,7 +45,7 @@ impl Device for MotorController {
     }
 
     fn read(&self, frame: &Frame) {
-        match get_frame_id(frame) {
+        match get_frame_id(frame) as u16 {
             // Temperatures1
             0x0a0 => {
                 let Some(temps) = self.decode::<Temperatures1>(frame) else {
@@ -169,44 +169,31 @@ impl Device for MotorController {
             // High speed
             0x0b0 => {}
             // Command req
-            0x0c0 => {
-                let &[
-                    torque_cmd_p0,
-                    torque_cmd_p1,
-                    speed_cmd_p0,
-                    speed_cmd_p1,
-                    direction,
-                    inverter_mode,
-                    torque_limit_p0,
-                    torque_limit_p1,
-                ] = frame.data()
-                else {
+            CMD_ID => {
+                let Some(cmd) = self.decode::<CmdReq>(frame) else {
                     warn!("{}: Incomplete cmd payload", self.name());
                     return;
                 };
 
                 println!(
                     "Torque cmd: {}\nSpeed cmd: {}\nDirection: {}\nInverter mode: 0x{:02x}\nTorque limit: {}",
-                    u16::from_le_bytes([torque_cmd_p0, torque_cmd_p1]),
-                    u16::from_le_bytes([speed_cmd_p0, speed_cmd_p1]),
-                    direction,
-                    inverter_mode,
-                    u16::from_le_bytes([torque_limit_p0, torque_limit_p1])
+                    cmd.torque_cmd,
+                    cmd.speed_cmd,
+                    cmd.direction,
+                    cmd.inverter_mode,
+                    cmd.torque_limit
                 );
             }
             // Param req
-            0x0c1 => {
-                let &[address_p0, address_p1, mode, _, data_p0, data_p1, _, _] = frame.data()
-                else {
+            PARAM_ID => {
+                let Some(req) = self.decode::<ParamReq>(frame) else {
                     warn!("{}: Incomplete param payload", self.name());
                     return;
                 };
 
                 println!(
                     "Param req: 0x{:02x}\nMode: {}\nData: {}",
-                    u16::from_le_bytes([address_p0, address_p1]),
-                    mode,
-                    u16::from_le_bytes([data_p0, data_p1])
+                    req.address, req.mode, req.data
                 );
             }
             // Param res
