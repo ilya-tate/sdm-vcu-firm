@@ -6,8 +6,8 @@ Formula SAE Electric Vehicle VCU firmware. Made for Sun Devil Motorsports EV at 
 
 - A custom PCB using the STM32-G4 is currently in development
 - CAN 2.0 frame decoding/encoding functional
-- Communication w/ PM100dx motor controller in progress
-- Testing for pedal input, to send torque to motor
+- Communication w/ PM100dx motor controller functional
+- Pedal input to motor functional
 
 ### Documentation
 
