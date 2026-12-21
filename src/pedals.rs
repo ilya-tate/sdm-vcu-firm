@@ -14,7 +14,7 @@ const APPS_DIFF_THRESH: u8 = 150;
 
 // Sensor
 const MAX_RANGE: u16 = 100;
-const MAX_TORQUE: u16 = 1000;
+const MAX_TORQUE: u16 = 88;
 
 // Task loop
 const TICK: Duration = Duration::from_millis(10);
